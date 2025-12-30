@@ -2652,7 +2652,7 @@ int vmx_set_msr(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 		 * The pKVM hypervisor doesn't support emulating PMU for guest
 		 * thus also the IA32_PER_CAPABILITIES.
 		 */
-		return 1;
+		return KVM_MSR_RET_UNSUPPORTED;
 #endif
 	default:
 	find_uret_msr:
