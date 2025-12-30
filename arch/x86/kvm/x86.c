@@ -549,10 +549,6 @@ static __always_inline int kvm_do_msr_access(struct kvm_vcpu *vcpu, u32 msr,
 	if (ret != KVM_MSR_RET_UNSUPPORTED)
 		return ret;
 
-	/*
-	 * For KVM_MSR_RET_UNSUPPORTED result, the pKVM hypervisor can switch
-	 * back to the host and let the host to decide how to handle this MSR.
-	 */
 #ifndef __PKVM_HYP__
 	/*
 	 * Userspace is allowed to read MSRs, and write '0' to MSRs, that KVM
@@ -2263,10 +2259,12 @@ static int __kvm_emulate_rdmsr(struct kvm_vcpu *vcpu, u32 msr, int reg,
 			return 0;
 #else
 		/*
-		 * The pKVM hypervisor will handle the failures (r == 1) of
-		 * emulating RDMSR. Otherwise, back to the host to handle.
+		 * Back to the host to decide how to handle the MSR error of
+		 * KVM_MSR_RET_UNSUPPORTED and KVM_MSR_RET_FILTERED. If a
+		 * failed MSR (r == 1) can be emulated by the host, back to
+		 * the host to emulate.
 		 */
-		if (r != 1)
+		if (r != 1 || pkvm_host_has_emulated_msr(vcpu->kvm, msr))
 			return 0;
 #endif
 		trace_kvm_msr_read_ex(msr);
@@ -2316,10 +2314,12 @@ static int __kvm_emulate_wrmsr(struct kvm_vcpu *vcpu, u32 msr, u64 data)
 			return r;
 #else
 		/*
-		 * The pKVM hypervisor will handle the failures (r == 1) of
-		 * emulating WRMSR. Otherwise, back to the host to handle.
+		 * Back to the host to decide how to handle the MSR error of
+		 * KVM_MSR_RET_UNSUPPORTED and KVM_MSR_RET_FILTERED. If a
+		 * failed MSR (r == 1) can be emulated by the host, back to
+		 * the host to emulate.
 		 */
-		if (r != 1)
+		if (r != 1 || pkvm_host_has_emulated_msr(vcpu->kvm, msr))
 			return 0;
 #endif
 		trace_kvm_msr_write_ex(msr, data);
@@ -4082,32 +4082,6 @@ static void kvm_get_xstate_msr(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 }
 #endif /* !__PKVM_HYP__ */
 
-#ifdef __PKVM_HYP__
-static bool pkvm_host_can_emulate_msr(struct kvm_vcpu *vcpu, u32 msr)
-{
-	switch (msr) {
-	case MSR_IA32_TSC_ADJUST:
-		if (!guest_cpu_cap_has(vcpu, X86_FEATURE_TSC_ADJUST))
-			return false;
-		fallthrough;
-	case MSR_IA32_TSC:
-		/*
-		 * pKVM does not provide secure TSC for pVM yet. Current pVM use
-		 * cases treat the TSC as untrusted and rely on different
-		 * sources of secure time. So still allow the host to access the
-		 * TSC_ADJUST and TSC MSRs
-		 */
-		return true;
-	case MSR_IA32_APICBASE:
-	case APIC_BASE_MSR ... APIC_BASE_MSR + 0xff:
-	case MSR_IA32_TSC_DEADLINE:
-		return true;
-	default:
-		return !pkvm_is_protected_vcpu(vcpu);
-	}
-}
-#endif
-
 int kvm_set_msr_common(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 {
 	u32 msr = msr_info->index;
@@ -4523,12 +4497,11 @@ int kvm_set_msr_common(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 #ifndef __PKVM_HYP__
 		if (kvm_pmu_is_valid_msr(vcpu, msr))
 			return kvm_pmu_set_msr(vcpu, msr_info);
-#else
-		if (!pkvm_host_can_emulate_msr(vcpu, msr_info->index))
-			return 1;
-#endif
 
 		return KVM_MSR_RET_UNSUPPORTED;
+#else
+		return 1;
+#endif
 	}
 	return 0;
 }
@@ -4899,16 +4872,53 @@ int kvm_get_msr_common(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 #ifndef __PKVM_HYP__
 		if (kvm_pmu_is_valid_msr(vcpu, msr_info->index))
 			return kvm_pmu_get_msr(vcpu, msr_info);
-#else
-		if (!pkvm_host_can_emulate_msr(vcpu, msr_info->index))
-			return 1;
-#endif
 
 		return KVM_MSR_RET_UNSUPPORTED;
+#else
+		return 1;
+#endif
 	}
 	return 0;
 }
 EXPORT_SYMBOL_FOR_KVM_INTERNAL(kvm_get_msr_common);
+
+#ifdef CONFIG_PKVM_X86
+bool pkvm_host_has_emulated_msr(struct kvm *kvm, u32 msr)
+{
+	switch (msr) {
+	case MSR_KVM_WALL_CLOCK:
+	case MSR_KVM_WALL_CLOCK_NEW:
+	case MSR_KVM_SYSTEM_TIME:
+	case MSR_KVM_SYSTEM_TIME_NEW:
+	case MSR_KVM_ASYNC_PF_EN:
+	case MSR_KVM_ASYNC_PF_INT:
+	case MSR_KVM_ASYNC_PF_ACK:
+	case MSR_KVM_STEAL_TIME:
+	case MSR_KVM_PV_EOI_EN:
+	case MSR_KVM_POLL_CONTROL:
+	case MSR_IA32_U_CET:
+	case MSR_IA32_PL0_SSP ... MSR_IA32_PL3_SSP:
+		if (kvm && pkvm_is_protected_vm(kvm))
+			return false;
+		fallthrough;
+	case MSR_IA32_TSC_ADJUST:
+	case MSR_IA32_TSC:
+	case MSR_IA32_APICBASE:
+	case APIC_BASE_MSR ... APIC_BASE_MSR + 0xff:
+	case MSR_IA32_TSC_DEADLINE:
+		return true;
+	default:
+		/*
+		 * All other emulated MSRs are directly emulated by the pKVM
+		 * hypervisor.
+		 */
+		break;
+	}
+
+	return false;
+}
+EXPORT_SYMBOL_FOR_KVM_INTERNAL(pkvm_host_has_emulated_msr);
+#endif
 
 #ifndef __PKVM_HYP__
 /*

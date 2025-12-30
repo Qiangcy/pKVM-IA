@@ -10,6 +10,7 @@
 #include "x86_ops.h"
 #include "vmx.h"
 
+static int pkvm_complete_emulated_msr(struct kvm_vcpu *vcpu, int err);
 static unsigned short has_wbinvd_exit = USHRT_MAX;
 
 static bool pkvm_has_vmx_wbinvd_exit(void);
@@ -353,6 +354,22 @@ static int handle_dr(struct kvm_vcpu *vcpu)
 	return 1;
 }
 
+static int handle_rdmsr(struct kvm_vcpu *vcpu)
+{
+	if (pkvm_host_has_emulated_msr(vcpu->kvm, kvm_rcx_read(vcpu)))
+		return kvm_emulate_rdmsr(vcpu);
+
+	return pkvm_complete_emulated_msr(vcpu, 1);
+}
+
+static int handle_wrmsr(struct kvm_vcpu *vcpu)
+{
+	if (pkvm_host_has_emulated_msr(vcpu->kvm, kvm_rcx_read(vcpu)))
+		return kvm_emulate_wrmsr(vcpu);
+
+	return pkvm_complete_emulated_msr(vcpu, 1);
+}
+
 static int handle_interrupt_window(struct kvm_vcpu *vcpu)
 {
 	kvm_make_request(KVM_REQ_EVENT, vcpu);
@@ -563,14 +580,20 @@ static int vmx_get_msr_imm_reg(struct kvm_vcpu *vcpu)
 
 static int handle_rdmsr_imm(struct kvm_vcpu *vcpu)
 {
-	return kvm_emulate_rdmsr_imm(vcpu, vmx_get_exit_qual(vcpu),
-				     vmx_get_msr_imm_reg(vcpu));
+	if (pkvm_host_has_emulated_msr(vcpu->kvm, vmx_get_exit_qual(vcpu)))
+		return kvm_emulate_rdmsr_imm(vcpu, vmx_get_exit_qual(vcpu),
+					     vmx_get_msr_imm_reg(vcpu));
+
+	return pkvm_complete_emulated_msr(vcpu, 1);
 }
 
 static int handle_wrmsr_imm(struct kvm_vcpu *vcpu)
 {
-	return kvm_emulate_wrmsr_imm(vcpu, vmx_get_exit_qual(vcpu),
-				     vmx_get_msr_imm_reg(vcpu));
+	if (pkvm_host_has_emulated_msr(vcpu->kvm, vmx_get_exit_qual(vcpu)))
+		return kvm_emulate_wrmsr_imm(vcpu, vmx_get_exit_qual(vcpu),
+					     vmx_get_msr_imm_reg(vcpu));
+
+	return pkvm_complete_emulated_msr(vcpu, 1);
 }
 
 /*
@@ -585,8 +608,8 @@ static int (*pkvm_vmx_exit_handlers[])(struct kvm_vcpu *vcpu) = {
 	[EXIT_REASON_NMI_WINDOW]	      = handle_nmi_window,
 	[EXIT_REASON_IO_INSTRUCTION]          = handle_io,
 	[EXIT_REASON_DR_ACCESS]               = handle_dr,
-	[EXIT_REASON_MSR_READ]                = kvm_emulate_rdmsr,
-	[EXIT_REASON_MSR_WRITE]               = kvm_emulate_wrmsr,
+	[EXIT_REASON_MSR_READ]                = handle_rdmsr,
+	[EXIT_REASON_MSR_WRITE]               = handle_wrmsr,
 	[EXIT_REASON_INTERRUPT_WINDOW]        = handle_interrupt_window,
 	[EXIT_REASON_HLT]                     = handle_halt,
 	[EXIT_REASON_VMCALL]                  = kvm_emulate_hypercall,
@@ -702,41 +725,6 @@ static void pkvm_disable_virtualization_cpu(void)
 	 * during rebooting if there was no hardware level reset. But pKVM
 	 * does not support such warm reboots anyway.
 	 */
-}
-
-static bool pkvm_has_emulated_msr(struct kvm *kvm, u32 index)
-{
-	switch (index) {
-	case MSR_KVM_WALL_CLOCK:
-	case MSR_KVM_WALL_CLOCK_NEW:
-	case MSR_KVM_SYSTEM_TIME:
-	case MSR_KVM_SYSTEM_TIME_NEW:
-	case MSR_KVM_ASYNC_PF_EN:
-	case MSR_KVM_ASYNC_PF_INT:
-	case MSR_KVM_ASYNC_PF_ACK:
-	case MSR_KVM_STEAL_TIME:
-	case MSR_KVM_PV_EOI_EN:
-	case MSR_KVM_POLL_CONTROL:
-	case MSR_IA32_U_CET:
-	case MSR_IA32_PL0_SSP ... MSR_IA32_PL3_SSP:
-		if (kvm && pkvm_is_protected_vm(kvm))
-			return false;
-		fallthrough;
-	case MSR_IA32_TSC_ADJUST:
-	case MSR_IA32_TSC:
-	case MSR_IA32_APICBASE:
-	case APIC_BASE_MSR ... APIC_BASE_MSR + 0xff:
-	case MSR_IA32_TSC_DEADLINE:
-		return true;
-	default:
-		/*
-		 * All other emulated MSRs are directly emulated by the pKVM
-		 * hypervisor.
-		 */
-		break;
-	}
-
-	return false;
 }
 
 static int pkvm_vm_init(struct kvm *kvm)
@@ -950,7 +938,7 @@ static int pkvm_get_feature_msr(u32 msr, u64 *data)
 
 static int pkvm_get_msr(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 {
-	if (pkvm_has_emulated_msr(vcpu->kvm, msr_info->index))
+	if (pkvm_host_has_emulated_msr(vcpu->kvm, msr_info->index))
 		return kvm_get_msr_common(vcpu, msr_info);
 
 	if (!vcpu->arch.guest_state_protected) {
@@ -969,7 +957,7 @@ static int pkvm_get_msr(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 
 static int pkvm_set_msr(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 {
-	if (pkvm_has_emulated_msr(vcpu->kvm, msr_info->index))
+	if (pkvm_host_has_emulated_msr(vcpu->kvm, msr_info->index))
 		return kvm_set_msr_common(vcpu, msr_info);
 
 	if (!vcpu->arch.guest_state_protected)
@@ -1858,7 +1846,7 @@ struct kvm_x86_ops pkvm_host_vt_x86_ops __initdata = {
 	.disable_virtualization_cpu = pkvm_disable_virtualization_cpu,
 	.emergency_disable_virtualization_cpu = pkvm_disable_virtualization_cpu,
 
-	.has_emulated_msr = pkvm_has_emulated_msr,
+	.has_emulated_msr = pkvm_host_has_emulated_msr,
 
 	.vm_size = sizeof(struct kvm_vmx),
 	.vm_init = pkvm_vm_init,
