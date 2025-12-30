@@ -1874,6 +1874,18 @@ static int pkvm_complete_emulated_msr(struct kvm_vcpu *vcpu, int err)
 	return kvm_complete_insn_gp(vcpu, err);
 }
 
+/*
+ * The kvm parameter can be NULL (module initialization, or invocation before
+ * VM creation). Be sure to check the kvm parameter before using it.
+ */
+static bool pkvm_has_emulated_msr(struct kvm *kvm, u32 index)
+{
+	if (!kvm)
+		return vmx_has_emulated_msr(kvm, index);
+
+	return pkvm_host_has_emulated_msr(kvm, index);
+}
+
 struct kvm_x86_ops pkvm_host_vt_x86_ops __initdata = {
 	.name = KBUILD_MODNAME,
 
@@ -1885,7 +1897,7 @@ struct kvm_x86_ops pkvm_host_vt_x86_ops __initdata = {
 	.disable_virtualization_cpu = pkvm_disable_virtualization_cpu,
 	.emergency_disable_virtualization_cpu = pkvm_disable_virtualization_cpu,
 
-	.has_emulated_msr = pkvm_host_has_emulated_msr,
+	.has_emulated_msr = pkvm_has_emulated_msr,
 
 	.vm_size = sizeof(struct kvm_vmx),
 	.vm_init = pkvm_vm_init,
