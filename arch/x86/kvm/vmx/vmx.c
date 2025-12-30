@@ -9684,23 +9684,31 @@ static void update_protected_vcpu_state(struct kvm_vcpu *vcpu,
 		break;
 	}
 	case EXIT_REASON_MSR_READ:
-		if (!to_pkvm_vcpu(vcpu)->host_emulated_msr_err) {
+	case EXIT_REASON_MSR_WRITE:
+		if (!pkvm_host_has_emulated_msr(vcpu->kvm, kvm_rcx_read(vcpu)))
+			to_pkvm_vcpu(vcpu)->host_emulated_msr_err = 1;
+
+		if (vmx_get_exit_reason(vcpu).basic == EXIT_REASON_MSR_READ &&
+		    !to_pkvm_vcpu(vcpu)->host_emulated_msr_err) {
 			kvm_rax_write(vcpu, shared_vcpu->arch.regs[VCPU_REGS_RAX]);
 			kvm_rdx_write(vcpu, shared_vcpu->arch.regs[VCPU_REGS_RDX]);
 		}
-		fallthrough;
-	case EXIT_REASON_MSR_WRITE:
+
 		WARN_ON_ONCE(kvm_complete_insn_gp(vcpu,
 				xchg(&to_pkvm_vcpu(vcpu)->host_emulated_msr_err, 0)) != 1);
 		break;
 	case EXIT_REASON_MSR_READ_IMM:
-		if (!to_pkvm_vcpu(vcpu)->host_emulated_msr_err) {
+	case EXIT_REASON_MSR_WRITE_IMM:
+		if (!pkvm_host_has_emulated_msr(vcpu->kvm, vmx_get_exit_qual(vcpu)))
+			to_pkvm_vcpu(vcpu)->host_emulated_msr_err = 1;
+
+		if (vmx_get_exit_reason(vcpu).basic == EXIT_REASON_MSR_READ_IMM &&
+		    !to_pkvm_vcpu(vcpu)->host_emulated_msr_err) {
 			int reg = vmx_get_msr_imm_reg(vcpu);
 
 			kvm_register_write(vcpu, reg, shared_vcpu->arch.regs[reg]);
 		}
-		fallthrough;
-	case EXIT_REASON_MSR_WRITE_IMM:
+
 		WARN_ON_ONCE(kvm_complete_insn_gp(vcpu,
 				xchg(&to_pkvm_vcpu(vcpu)->host_emulated_msr_err, 0)) != 1);
 		break;
