@@ -2260,11 +2260,9 @@ static int __kvm_emulate_rdmsr(struct kvm_vcpu *vcpu, u32 msr, int reg,
 #else
 		/*
 		 * Back to the host to decide how to handle the MSR error of
-		 * KVM_MSR_RET_UNSUPPORTED and KVM_MSR_RET_FILTERED. If a
-		 * failed MSR (r == 1) can be emulated by the host, back to
-		 * the host to emulate.
+		 * KVM_MSR_RET_UNSUPPORTED and KVM_MSR_RET_FILTERED.
 		 */
-		if (r != 1 || pkvm_host_has_emulated_msr(vcpu->kvm, msr))
+		if (r != 1)
 			return 0;
 #endif
 		trace_kvm_msr_read_ex(msr);
@@ -2315,11 +2313,9 @@ static int __kvm_emulate_wrmsr(struct kvm_vcpu *vcpu, u32 msr, u64 data)
 #else
 		/*
 		 * Back to the host to decide how to handle the MSR error of
-		 * KVM_MSR_RET_UNSUPPORTED and KVM_MSR_RET_FILTERED. If a
-		 * failed MSR (r == 1) can be emulated by the host, back to
-		 * the host to emulate.
+		 * KVM_MSR_RET_UNSUPPORTED and KVM_MSR_RET_FILTERED.
 		 */
-		if (r != 1 || pkvm_host_has_emulated_msr(vcpu->kvm, msr))
+		if (r != 1)
 			return 0;
 #endif
 		trace_kvm_msr_write_ex(msr, data);
@@ -4497,11 +4493,8 @@ int kvm_set_msr_common(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 #ifndef __PKVM_HYP__
 		if (kvm_pmu_is_valid_msr(vcpu, msr))
 			return kvm_pmu_set_msr(vcpu, msr_info);
-
-		return KVM_MSR_RET_UNSUPPORTED;
-#else
-		return 1;
 #endif
+		return KVM_MSR_RET_UNSUPPORTED;
 	}
 	return 0;
 }
@@ -4872,11 +4865,8 @@ int kvm_get_msr_common(struct kvm_vcpu *vcpu, struct msr_data *msr_info)
 #ifndef __PKVM_HYP__
 		if (kvm_pmu_is_valid_msr(vcpu, msr_info->index))
 			return kvm_pmu_get_msr(vcpu, msr_info);
-
-		return KVM_MSR_RET_UNSUPPORTED;
-#else
-		return 1;
 #endif
+		return KVM_MSR_RET_UNSUPPORTED;
 	}
 	return 0;
 }
