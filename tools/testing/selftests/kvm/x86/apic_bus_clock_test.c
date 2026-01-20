@@ -97,7 +97,7 @@ static void apic_guest_code(uint64_t apic_hz, uint64_t delay_ms)
 	GUEST_DONE();
 }
 
-static void test_apic_bus_clock(struct kvm_vcpu *vcpu)
+static void test_apic_bus_clock(struct kvm_vcpu *vcpu, bool is_pvm)
 {
 	bool done = false;
 	struct ucall uc;
@@ -105,7 +105,7 @@ static void test_apic_bus_clock(struct kvm_vcpu *vcpu)
 	while (!done) {
 		vcpu_run(vcpu);
 
-		TEST_ASSERT_KVM_EXIT_REASON(vcpu, KVM_EXIT_IO);
+		TEST_ASSERT_KVM_EXIT_REASON(vcpu, is_pvm ? KVM_EXIT_MMIO : KVM_EXIT_IO);
 
 		switch (get_ucall(vcpu, &uc)) {
 		case UCALL_DONE:
@@ -122,7 +122,7 @@ static void test_apic_bus_clock(struct kvm_vcpu *vcpu)
 }
 
 static void run_apic_bus_clock_test(uint64_t apic_hz, uint64_t delay_ms,
-				    bool x2apic)
+				    bool x2apic, bool is_pvm)
 {
 	struct kvm_vcpu *vcpu;
 	struct kvm_vm *vm;
@@ -130,7 +130,15 @@ static void run_apic_bus_clock_test(uint64_t apic_hz, uint64_t delay_ms,
 
 	is_x2apic = x2apic;
 
-	vm = vm_create(1);
+	if (is_pvm && !is_x2apic) {
+		pr_info("Protected VM mode requires x2APIC mode, Skip xAPIC mode.\n");
+		return;
+	}
+
+	if (is_pvm)
+		vm = __vm_create(VM_SHAPE_PKVM_PROTECTED, 1, 0);
+	else
+		vm = vm_create(1);
 
 	sync_global_to_guest(vm, is_x2apic);
 
@@ -148,17 +156,18 @@ static void run_apic_bus_clock_test(uint64_t apic_hz, uint64_t delay_ms,
 	if (!is_x2apic)
 		virt_pg_map(vm, APIC_DEFAULT_GPA, APIC_DEFAULT_GPA);
 
-	test_apic_bus_clock(vcpu);
+	test_apic_bus_clock(vcpu, is_pvm);
 	kvm_vm_free(vm);
 }
 
 static void help(char *name)
 {
 	puts("");
-	printf("usage: %s [-h] [-d delay] [-f APIC bus freq]\n", name);
+	printf("usage: %s [-h] [-d delay] [-f APIC bus freq] [-p]\n", name);
 	puts("");
 	printf("-d: Delay (in msec) guest uses to measure APIC bus frequency.\n");
 	printf("-f: The APIC bus frequency (in MHz) to be configured for the guest.\n");
+	printf("-p: Use protected VM (pVM) mode.\n");
 	puts("");
 }
 
@@ -171,16 +180,20 @@ int main(int argc, char *argv[])
 	uint64_t apic_hz = 25 * 1000 * 1000;
 	uint64_t delay_ms = 100;
 	int opt;
+	bool is_pvm = false;
 
 	TEST_REQUIRE(kvm_has_cap(KVM_CAP_X86_APIC_BUS_CYCLES_NS));
 
-	while ((opt = getopt(argc, argv, "d:f:h")) != -1) {
+	while ((opt = getopt(argc, argv, "d:f:hp")) != -1) {
 		switch (opt) {
 		case 'f':
 			apic_hz = atoi_positive("APIC bus frequency", optarg) * 1000 * 1000;
 			break;
 		case 'd':
 			delay_ms = atoi_positive("Delay in milliseconds", optarg);
+			break;
+		case 'p':
+			is_pvm = true;
 			break;
 		case 'h':
 		default:
@@ -189,6 +202,6 @@ int main(int argc, char *argv[])
 		}
 	}
 
-	run_apic_bus_clock_test(apic_hz, delay_ms, false);
-	run_apic_bus_clock_test(apic_hz, delay_ms, true);
+	run_apic_bus_clock_test(apic_hz, delay_ms, false, is_pvm);
+	run_apic_bus_clock_test(apic_hz, delay_ms, true, is_pvm);
 }
