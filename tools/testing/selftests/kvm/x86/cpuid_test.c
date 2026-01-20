@@ -55,7 +55,7 @@ static void guest_main(struct kvm_cpuid2 *guest_cpuid)
 	GUEST_DONE();
 }
 
-static struct cpuid_mask get_const_cpuid_mask(const struct kvm_cpuid_entry2 *entry)
+static struct cpuid_mask get_const_cpuid_mask(const struct kvm_cpuid_entry2 *entry, bool is_pvm)
 {
 	struct cpuid_mask mask;
 
@@ -76,12 +76,20 @@ static struct cpuid_mask get_const_cpuid_mask(const struct kvm_cpuid_entry2 *ent
 		if (entry->index < 2)
 			mask.ebx = 0;
 		break;
+	case KVM_CPUID_FEATURES:
+		/*
+		 * The pKVM hypervisor doesn't support emulate KVM PV features
+		 * It clears the related PV features when set_cpuid.
+		 */
+		if (is_pvm)
+			mask.eax = 0;
+		break;
 	}
 	return mask;
 }
 
 static void compare_cpuids(const struct kvm_cpuid2 *cpuid1,
-			   const struct kvm_cpuid2 *cpuid2)
+			   const struct kvm_cpuid2 *cpuid2, bool is_pvm)
 {
 	const struct kvm_cpuid_entry2 *e1, *e2;
 	int i;
@@ -102,7 +110,7 @@ static void compare_cpuids(const struct kvm_cpuid2 *cpuid1,
 			    e2->function, e2->index, e2->flags);
 
 		/* Mask off dynamic bits, e.g. OSXSAVE, when comparing entries. */
-		mask = get_const_cpuid_mask(e1);
+		mask = get_const_cpuid_mask(e1, is_pvm);
 
 		TEST_ASSERT((e1->eax & mask.eax) == (e2->eax & mask.eax) &&
 			    (e1->ebx & mask.ebx) == (e2->ebx & mask.ebx) &&
@@ -199,16 +207,42 @@ static void test_get_cpuid2(struct kvm_vcpu *vcpu)
 	free(cpuid);
 }
 
-int main(void)
+static void help(char *name)
+{
+	puts("");
+	printf("usage: %s [-h] [-p]\n", name);
+	puts("");
+	printf("-p: Use protected VM (pVM) mode.\n");
+	puts("");
+}
+
+int main(int argc, char *argv[])
 {
 	struct kvm_vcpu *vcpu;
 	vm_vaddr_t cpuid_gva;
 	struct kvm_vm *vm;
 	int stage;
+	int opt;
+	bool is_pvm = false;
 
-	vm = vm_create_with_one_vcpu(&vcpu, guest_main);
+	while ((opt = getopt(argc, argv, "hp")) != -1) {
+		switch (opt) {
+		case 'p':
+			is_pvm = true;
+			break;
+		case 'h':
+		default:
+			help(argv[0]);
+			exit(KSFT_SKIP);
+		}
+	}
 
-	compare_cpuids(kvm_get_supported_cpuid(), vcpu->cpuid);
+	if (is_pvm)
+		vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_main);
+	else
+		vm = vm_create_with_one_vcpu(&vcpu, guest_main);
+
+	compare_cpuids(kvm_get_supported_cpuid(), vcpu->cpuid, is_pvm);
 
 	vcpu_alloc_cpuid(vm, &cpuid_gva, vcpu->cpuid);
 

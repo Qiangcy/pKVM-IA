@@ -1680,7 +1680,7 @@ static inline int __do_cpuid_func(struct kvm_cpuid_array *array, u32 function)
 		break;
 	}
 	case KVM_CPUID_SIGNATURE: {
-		const u32 *sigptr = (const u32 *)KVM_SIGNATURE;
+		const u32 *sigptr = (const u32 *)"PKVMPKVMPKVM";
 		entry->eax = KVM_CPUID_FEATURES;
 		entry->ebx = sigptr[0];
 		entry->ecx = sigptr[1];
