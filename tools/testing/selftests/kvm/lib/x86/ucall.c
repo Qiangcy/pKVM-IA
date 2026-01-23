@@ -106,3 +106,24 @@ void *ucall_arch_get_ucall(struct kvm_vcpu *vcpu)
 		return NULL;
 	}
 }
+
+static void touch_ucall_pool(struct ucall_header *ucall_pool)
+{
+	volatile uint8_t *p = (volatile uint8_t *)ucall_pool;
+	size_t size = align_up(sizeof(*ucall_pool), PAGE_SIZE);
+	size_t i;
+
+	for (i = 0; i < size; i += PAGE_SIZE)
+		p[i] = 0;
+}
+
+void ucall_arch_prepare_pool(struct ucall_header *ucall_pool)
+{
+	static bool shared = false;
+	if (vm_type == KVM_X86_PKVM_PROTECTED_VM && !shared) {
+		touch_ucall_pool(ucall_pool);
+		kvm_hypercall(PKVM_GHC_SHARE_MEM, ucall_pool->gpa,
+				align_up(sizeof(*ucall_pool), PAGE_SIZE), 0, 0);
+		shared = true;
+	}
+}
