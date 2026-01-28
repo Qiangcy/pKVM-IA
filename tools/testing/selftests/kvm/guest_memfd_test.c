@@ -21,6 +21,7 @@
 #include "kvm_util.h"
 #include "test_util.h"
 #include "ucall_common.h"
+#include "processor.h"
 
 static size_t page_size;
 
@@ -339,7 +340,7 @@ static void test_guest_memfd_guest(void)
 	if (!kvm_check_cap(KVM_CAP_GUEST_MEMFD_FLAGS))
 		return;
 
-	vm = __vm_create_shape_with_one_vcpu(VM_SHAPE_DEFAULT, &vcpu, 1, guest_code);
+	vm = __vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, 1, guest_code);
 
 	TEST_ASSERT(vm_check_cap(vm, KVM_CAP_GUEST_MEMFD_FLAGS) & GUEST_MEMFD_FLAG_MMAP,
 		    "Default VM type should support MMAP, supported flags = 0x%x",

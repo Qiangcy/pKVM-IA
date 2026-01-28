@@ -50,18 +50,21 @@ static void guest_code(struct kvm_coalesced_io *io)
 					outl(io->pio_port, io->pio_port + i);
 				else
 #endif
-					WRITE_ONCE(*io->mmio, io->mmio_gpa + i);
+					//WRITE_ONCE(*io->mmio, io->mmio_gpa + i);
+					kvm_hypercall(PKVM_GHC_IOWRITE, (uint64_t)io->mmio, 8, io->mmio_gpa + i, 0);
 			}
 #ifdef __x86_64__
 			if (j & 1)
 				outl(io->pio_port, io->pio_port + i);
 			else
 #endif
-				WRITE_ONCE(*io->mmio, io->mmio_gpa + i);
+				//WRITE_ONCE(*io->mmio, io->mmio_gpa + i);
+				kvm_hypercall(PKVM_GHC_IOWRITE, (uint64_t)io->mmio, 8, io->mmio_gpa + i, 0);
 		}
 		GUEST_SYNC(0);
 
-		WRITE_ONCE(*io->mmio, io->mmio_gpa + i);
+		//WRITE_ONCE(*io->mmio, io->mmio_gpa + i);
+		kvm_hypercall(PKVM_GHC_IOWRITE, (uint64_t)io->mmio, 8, io->mmio_gpa + i, 0);
 #ifdef __x86_64__
 		outl(io->pio_port, io->pio_port + i);
 #endif
@@ -195,7 +198,7 @@ int main(int argc, char *argv[])
 	TEST_REQUIRE(kvm_has_cap(KVM_CAP_COALESCED_PIO));
 #endif
 
-	vm = vm_create_with_one_vcpu(&vcpu, guest_code);
+	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_code);
 
 	kvm_builtin_io_ring = (struct kvm_coalesced_io) {
 		/*
