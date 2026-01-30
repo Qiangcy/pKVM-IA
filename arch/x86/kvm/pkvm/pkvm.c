@@ -1237,7 +1237,6 @@ static void update_vcpu_state_from_host(struct kvm_vcpu *vcpu)
 		kvm_r12_write(vcpu, shared_vcpu->arch.regs[VCPU_REGS_R12]);
 		kvm_r13_write(vcpu, shared_vcpu->arch.regs[VCPU_REGS_R13]);
 		kvm_r14_write(vcpu, shared_vcpu->arch.regs[VCPU_REGS_R14]);
-		vcpu->arch.xcr0 = shared_vcpu->arch.xcr0;
 
 		/* Reserve R15 for pKVM for future extensions. */
 		kvm_r15_write(vcpu, 0);
