@@ -381,7 +381,9 @@ static void run_iteration(struct kvm_vm *vm, int nr_vcpus, const char *descripti
 static void access_memory(struct kvm_vm *vm, int nr_vcpus,
 			  enum access_type access, const char *description)
 {
+	printf("acceess memory %s\n", description);
 	memstress_set_write_percent(vm, (access == ACCESS_READ) ? 0 : 100);
+	printf("acceess memory %s done\n", description);
 	iteration_work = ITERATION_ACCESS_MEMORY;
 	run_iteration(vm, nr_vcpus, description);
 }
@@ -438,6 +440,7 @@ static void run_test(enum vm_guest_mode mode, void *arg)
 		TEST_ASSERT(lru_gen_sum_memcg_stats(&stats) >= test_pages,
 			    "Not all pages accounted for (looking for %ld). "
 			    "Was the memcg set up correctly?", test_pages);
+		printf("re-populating memory\n");
 		access_memory(vm, nr_vcpus, ACCESS_WRITE, "Re-populating memory");
 		lru_gen_read_memcg_stats(&stats, TEST_MEMCG_NAME);
 		lru_gen_last_gen = find_generation(&stats, test_pages);

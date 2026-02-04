@@ -206,7 +206,7 @@ int main(void)
 	struct kvm_vm *vm;
 	int stage;
 
-	vm = vm_create_with_one_vcpu(&vcpu, guest_main);
+	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_main);
 
 	compare_cpuids(kvm_get_supported_cpuid(), vcpu->cpuid);
 

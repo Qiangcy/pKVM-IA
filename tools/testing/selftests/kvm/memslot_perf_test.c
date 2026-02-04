@@ -295,6 +295,7 @@ static bool prepare_vm(struct vm_data *data, int nslots, uint64_t *maxslots,
 	guest_page_size = vm_guest_mode_params[VM_MODE_DEFAULT].page_size;
 	mempages = mem_size / guest_page_size;
 
+	//data->vm = __vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &data->vcpu, mempages, guest_code);
 	data->vm = __vm_create_with_one_vcpu(&data->vcpu, mempages, guest_code);
 	TEST_ASSERT(data->vm->page_size == guest_page_size, "Invalid VM page size");
 

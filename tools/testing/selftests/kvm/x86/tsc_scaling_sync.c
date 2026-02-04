@@ -61,9 +61,10 @@ static void *run_vcpu(void *_cpu_nr)
 
 	for (;;) {
                 struct ucall uc;
+		printf("first vcpu %d\n", vcpu->id);
 
 		vcpu_run(vcpu);
-		TEST_ASSERT_KVM_EXIT_REASON(vcpu, KVM_EXIT_IO);
+		TEST_ASSERT_KVM_EXIT_REASON(vcpu, KVM_EXIT_MMIO);
 
 		switch (get_ucall(vcpu, &uc)) {
                 case UCALL_DONE:
@@ -87,7 +88,7 @@ int main(int argc, char *argv[])
 {
 	TEST_REQUIRE(kvm_has_cap(KVM_CAP_VM_TSC_CONTROL));
 
-	vm = vm_create(NR_TEST_VCPUS);
+	vm = __vm_create(VM_SHAPE_PKVM_PROTECTED, NR_TEST_VCPUS, 0);
 	vm_ioctl(vm, KVM_SET_TSC_KHZ, (void *) TEST_TSC_KHZ);
 
 	pthread_spin_init(&create_lock, PTHREAD_PROCESS_PRIVATE);

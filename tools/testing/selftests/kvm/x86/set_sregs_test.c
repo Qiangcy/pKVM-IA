@@ -130,7 +130,7 @@ int main(int argc, char *argv[])
 	 * use it to verify KVM enforces guest CPUID even if *userspace* never
 	 * sets CPUID.
 	 */
-	vm = vm_create_barebones();
+	vm = vm_create_barebones_type(KVM_X86_PKVM_PROTECTED_VM);
 	vcpu = __vm_vcpu_add(vm, 0);
 	test_cr_bits(vcpu, KVM_ALWAYS_ALLOWED_CR4);
 	kvm_vm_free(vm);
@@ -138,7 +138,7 @@ int main(int argc, char *argv[])
 	/* Create a "real" VM with a fully populated guest CPUID and verify
 	 * APIC_BASE and all supported CR4 can be set.
 	 */
-	vm = vm_create_with_one_vcpu(&vcpu, NULL);
+	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, NULL);
 
 	vcpu_sregs_get(vcpu, &sregs);
 	sregs.apic_base = 1 << 10;

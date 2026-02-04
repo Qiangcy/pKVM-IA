@@ -224,7 +224,7 @@ int main(int argc, char *argv[])
 	TEST_ASSERT(vcpu_stats_fds, "Allocate memory for VM stats fds");
 
 	for (i = 0; i < max_vm; ++i) {
-		vms[i] = vm_create_barebones();
+		vms[i] = vm_create_barebones_type(KVM_X86_PKVM_PROTECTED_VM);
 		for (j = 0; j < max_vcpu; ++j)
 			vcpus[i * max_vcpu + j] = __vm_vcpu_add(vms[i], j);
 	}

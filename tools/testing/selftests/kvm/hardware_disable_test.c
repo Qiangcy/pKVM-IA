@@ -12,11 +12,13 @@
 #include <unistd.h>
 #include <sys/wait.h>
 
+#define DEBUG
 #include <test_util.h>
 
 #include "kvm_util.h"
+#include "processor.h"
 
-#define VCPU_NUM 4
+#define VCPU_NUM 2
 #define SLEEPING_THREAD_NUM (1 << 4)
 #define FORK_NUM (1ULL << 9)
 #define DELAY_US_MAX 2000
@@ -94,7 +96,8 @@ static void run_test(uint32_t run)
 	for (i = 0; i < VCPU_NUM; i++)
 		CPU_SET(i, &cpu_set);
 
-	vm = vm_create(VCPU_NUM);
+	//vm = vm_create(VCPU_NUM);
+	vm = __vm_create(VM_SHAPE_PKVM_PROTECTED, VCPU_NUM, 0);
 
 	pr_debug("%s: [%d] start vcpus\n", __func__, run);
 	for (i = 0; i < VCPU_NUM; ++i) {

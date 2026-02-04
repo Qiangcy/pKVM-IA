@@ -48,7 +48,7 @@ int main(void)
 	 * has decent amount of work to do when recalculating the map, i.e. to
 	 * make the problematic window large enough to hit.
 	 */
-	vm = vm_create_with_vcpus(KVM_MAX_VCPUS, NULL, vcpus);
+	vm = __vm_create_with_vcpus(VM_SHAPE_PKVM_PROTECTED, KVM_MAX_VCPUS, 0, NULL, vcpus);
 
 	/*
 	 * Enable x2APIC on all vCPUs so that KVM doesn't bail from the recalc

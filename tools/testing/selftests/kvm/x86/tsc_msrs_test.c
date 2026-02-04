@@ -100,7 +100,7 @@ int main(void)
 	ksft_print_header();
 	ksft_set_plan(5);
 
-	vm = vm_create_with_one_vcpu(&vcpu, guest_code);
+	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_code);
 
 	val = 0;
 	TEST_ASSERT_EQ(rounded_host_rdmsr(MSR_IA32_TSC), val);

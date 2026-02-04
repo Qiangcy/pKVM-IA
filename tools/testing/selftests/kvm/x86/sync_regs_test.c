@@ -40,7 +40,9 @@ void guest_code(void)
 		     : "rax", "rbx");
 }
 
-KVM_ONE_VCPU_TEST_SUITE(sync_regs_test);
+//KVM_ONE_VCPU_TEST_SUITE(sync_regs_test);
+
+KVM_ONE_VCPU_TEST_SUITE_PROTECTED(sync_regs_test);
 
 static void compare_regs(struct kvm_regs *left, struct kvm_regs *right)
 {
@@ -270,6 +272,7 @@ KVM_ONE_VCPU_TEST(sync_regs_test, req_and_verify_all_valid, guest_code)
 	compare_vcpu_events(&events, &run->s.regs.events);
 }
 
+
 KVM_ONE_VCPU_TEST(sync_regs_test, set_and_verify_various, guest_code)
 {
 	struct kvm_run *run = vcpu->run;
@@ -404,6 +407,7 @@ int main(int argc, char *argv[])
 	int cap;
 
 	cap = kvm_check_cap(KVM_CAP_SYNC_REGS);
+	printf("cap regs %llx\n", cap);
 	TEST_REQUIRE((cap & TEST_SYNC_FIELDS) == TEST_SYNC_FIELDS);
 	TEST_REQUIRE(!(cap & INVALID_SYNC_FIELD));
 

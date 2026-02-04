@@ -239,5 +239,6 @@ int main(int argc, char *argv[])
 	test_pre_fault_memory(KVM_X86_SW_PROTECTED_VM, false);
 	test_pre_fault_memory(KVM_X86_SW_PROTECTED_VM, true);
 #endif
+	test_pre_fault_memory(KVM_X86_PKVM_PROTECTED_VM, false);
 	return 0;
 }

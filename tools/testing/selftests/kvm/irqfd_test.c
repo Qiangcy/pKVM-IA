@@ -9,6 +9,7 @@
 #include <sys/sysinfo.h>
 
 #include "kvm_util.h"
+#include "processor.h"
 
 static struct kvm_vm *vm1;
 static struct kvm_vm *vm2;
@@ -100,8 +101,8 @@ int main(int argc, char *argv[])
 	 * complete IRQ chip initialization after all possible vCPUs for a VM
 	 * have been created.
 	 */
-	vm1 = vm_create_with_one_vcpu(&unused, NULL);
-	vm2 = vm_create_with_one_vcpu(&unused, NULL);
+	vm1 = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &unused, NULL);
+	vm2 = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &unused, NULL);
 
 	WRITE_ONCE(__eventfd, kvm_new_eventfd());
 

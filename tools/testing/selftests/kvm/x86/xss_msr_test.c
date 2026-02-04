@@ -21,7 +21,7 @@ int main(int argc, char *argv[])
 	int i, r;
 
 	/* Create VM */
-	vm = vm_create_with_one_vcpu(&vcpu, NULL);
+	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, NULL);
 
 	TEST_REQUIRE(kvm_cpu_has(X86_FEATURE_XSAVES));
 

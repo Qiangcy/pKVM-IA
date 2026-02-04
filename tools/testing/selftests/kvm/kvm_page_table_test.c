@@ -207,14 +207,14 @@ static void *vcpu_worker(void *data)
 			    "Invalid guest sync status: exit_reason=%s",
 			    exit_reason_str(vcpu->run->exit_reason));
 
-		pr_debug("Got sync event from vCPU %d\n", vcpu->id);
+		printf("Got sync event from vCPU %d\n", vcpu->id);
 		stage = READ_ONCE(*current_stage);
 
 		/*
 		 * Here we can know the execution time of every
 		 * single vcpu running in different test stages.
 		 */
-		pr_debug("vCPU %d has completed stage %s\n"
+		printf("vCPU %d has completed stage %s\n"
 			 "execution time is: %ld.%.9lds\n\n",
 			 vcpu->id, test_stage_string[stage],
 			 ts_diff.tv_sec, ts_diff.tv_nsec);
@@ -252,7 +252,8 @@ static struct kvm_vm *pre_init_before_test(enum vm_guest_mode mode, void *arg)
 
 	/* Create a VM with enough guest pages */
 	guest_num_pages = test_mem_size / guest_page_size;
-	vm = __vm_create_with_vcpus(VM_SHAPE(mode), nr_vcpus, guest_num_pages,
+	//vm = __vm_create_with_vcpus(VM_SHAPE(mode), nr_vcpus, guest_num_pages,
+	vm = __vm_create_with_vcpus(__VM_TYPE(mode, KVM_X86_PKVM_PROTECTED_VM), nr_vcpus, guest_num_pages,
 				    guest_code, test_args.vcpus);
 
 	/* Align down GPA of the testing memslot */
