@@ -64,7 +64,6 @@ static int handle_uffd_page_request(int uffd_mode, int uffd,
 	int r;
 
 	clock_gettime(CLOCK_MONOTONIC, &start);
-
 	if (uffd_mode == UFFDIO_REGISTER_MODE_MISSING) {
 		struct uffdio_copy copy;
 

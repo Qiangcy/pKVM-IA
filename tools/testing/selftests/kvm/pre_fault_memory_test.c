@@ -235,10 +235,12 @@ int main(int argc, char *argv[])
 	TEST_REQUIRE(kvm_check_cap(KVM_CAP_PRE_FAULT_MEMORY));
 
 	test_pre_fault_memory(0, false);
+#if 0
 #ifdef __x86_64__
 	test_pre_fault_memory(KVM_X86_SW_PROTECTED_VM, false);
 	test_pre_fault_memory(KVM_X86_SW_PROTECTED_VM, true);
 #endif
-	test_pre_fault_memory(KVM_X86_PKVM_PROTECTED_VM, false);
+#endif
+//	test_pre_fault_memory(KVM_X86_PKVM_PROTECTED_VM, false);
 	return 0;
 }

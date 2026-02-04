@@ -4,6 +4,7 @@
  *
  * Test for KVM_CAP_EXIT_ON_EMULATION_FAILURE.
  */
+#include <processor.h>
 #include "flds_emulation.h"
 #include "test_util.h"
 #include "ucall_common.h"
@@ -25,11 +26,13 @@ int main(int argc, char *argv[])
 
 	TEST_REQUIRE(kvm_has_cap(KVM_CAP_EXIT_ON_EMULATION_FAILURE));
 
-	vm = vm_create_with_one_vcpu(&vcpu, guest_code);
+	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_code);
 	vm_enable_cap(vm, KVM_CAP_EXIT_ON_EMULATION_FAILURE, 1);
 	virt_map(vm, MMIO_GVA, MMIO_GPA, 1);
 
+printf("begin run\n");
 	vcpu_run(vcpu);
+printf("after run\n");
 	handle_flds_emulation_failure_exit(vcpu);
 	vcpu_run(vcpu);
 	TEST_ASSERT_EQ(get_ucall(vcpu, NULL), UCALL_DONE);

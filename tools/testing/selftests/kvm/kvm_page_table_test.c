@@ -252,8 +252,8 @@ static struct kvm_vm *pre_init_before_test(enum vm_guest_mode mode, void *arg)
 
 	/* Create a VM with enough guest pages */
 	guest_num_pages = test_mem_size / guest_page_size;
-	//vm = __vm_create_with_vcpus(VM_SHAPE(mode), nr_vcpus, guest_num_pages,
-	vm = __vm_create_with_vcpus(__VM_TYPE(mode, KVM_X86_PKVM_PROTECTED_VM), nr_vcpus, guest_num_pages,
+	vm = __vm_create_with_vcpus(VM_SHAPE(mode), nr_vcpus, guest_num_pages,
+	//vm = __vm_create_with_vcpus(__VM_TYPE(mode, KVM_X86_PKVM_PROTECTED_VM), nr_vcpus, guest_num_pages,
 				    guest_code, test_args.vcpus);
 
 	/* Align down GPA of the testing memslot */

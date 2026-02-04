@@ -129,11 +129,12 @@ static void run_apic_bus_clock_test(uint64_t apic_hz, uint64_t delay_ms,
 	int ret;
 
 	is_x2apic = x2apic;
-
+#if 0
 	if (is_pvm && !is_x2apic) {
 		pr_info("Protected VM mode requires x2APIC mode, Skip xAPIC mode.\n");
 		return;
 	}
+#endif
 
 	if (is_pvm)
 		vm = __vm_create(VM_SHAPE_PKVM_PROTECTED, 1, 0);

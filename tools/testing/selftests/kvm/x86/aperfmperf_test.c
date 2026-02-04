@@ -152,7 +152,11 @@ int main(int argc, char *argv[])
 	}
 
 	/* Sanity check that APERF/MPERF are unsupported by default. */
-	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_no_aperfmperf);
+       if (is_pvm)
+               vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_no_aperfmperf);
+       else
+               vm = vm_create_with_one_vcpu(&vcpu, guest_no_aperfmperf);
+
 
 	vcpu_run(vcpu);
 	TEST_ASSERT_EQ(get_ucall(vcpu, NULL), UCALL_DONE);
@@ -167,7 +171,10 @@ int main(int argc, char *argv[])
 	 * KVM_ENABLE_CAP cannot be used on a VM file descriptor after
 	 * a VCPU has been created.
 	 */
-	vm = __vm_create(VM_SHAPE_PKVM_PROTECTED, 1, 0);
+	if (is_pvm)
+               vm = __vm_create(VM_SHAPE_PKVM_PROTECTED, 1, 0);
+       else
+               vm = vm_create(1);
 
 	TEST_REQUIRE(vm_check_cap(vm, KVM_CAP_X86_DISABLE_EXITS) &
 		     KVM_X86_DISABLE_EXITS_APERFMPERF);
@@ -195,7 +202,7 @@ int main(int argc, char *argv[])
 		struct ucall uc;
 
 		vcpu_run(vcpu);
-		TEST_ASSERT_KVM_EXIT_REASON(vcpu, KVM_EXIT_MMIO);
+		TEST_ASSERT_KVM_EXIT_REASON(vcpu, is_pvm ? KVM_EXIT_MMIO : KVM_EXIT_IO);
 
 		switch (get_ucall(vcpu, &uc)) {
 		case UCALL_DONE:

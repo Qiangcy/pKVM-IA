@@ -13553,7 +13553,8 @@ int kvm_arch_init_vm(struct kvm *kvm, unsigned long type)
 		(type == KVM_X86_SW_PROTECTED_VM);
 	/* Decided by the vendor code for other VM types.  */
 	kvm->arch.pre_fault_allowed =
-		type == KVM_X86_DEFAULT_VM || type == KVM_X86_SW_PROTECTED_VM;
+		type == KVM_X86_DEFAULT_VM || type == KVM_X86_SW_PROTECTED_VM ||
+		type == KVM_X86_PKVM_PROTECTED_VM;
 	kvm->arch.disabled_quirks = kvm_caps.inapplicable_quirks & kvm_caps.supported_quirks;
 
 	ret = kvm_page_track_init(kvm);

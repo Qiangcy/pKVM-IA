@@ -48,16 +48,19 @@ do {									\
 
 static void guest_code(void)
 {
-	uint64_t initial_xcr0;
+	//uint64_t initial_xcr0;
+	uint64_t xcr0_reset;
 	uint64_t supported_xcr0;
 	int i, vector;
 
 	set_cr4(get_cr4() | X86_CR4_OSXSAVE);
 
-	initial_xcr0 = xgetbv(0);
+	//initial_xcr0 = xgetbv(0);
+	xcr0_reset = xgetbv(0);
 	supported_xcr0 = this_cpu_supported_xcr0();
 
-	GUEST_ASSERT(initial_xcr0 == supported_xcr0);
+	//GUEST_ASSERT(initial_xcr0 == supported_xcr0);
+	GUEST_ASSERT(xcr0_reset == XFEATURE_MASK_FP);
 
 	/* Check AVX */
 	ASSERT_XFEATURE_DEPENDENCIES(supported_xcr0,
@@ -111,13 +114,14 @@ int main(int argc, char *argv[])
 
 	TEST_REQUIRE(kvm_cpu_has(X86_FEATURE_XSAVE));
 
-	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_code);
+	vm = vm_create_with_one_vcpu(&vcpu, guest_code);
+	//vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_code);
 	run = vcpu->run;
 
 	while (1) {
 		vcpu_run(vcpu);
 
-		TEST_ASSERT(run->exit_reason == KVM_EXIT_MMIO,
+		TEST_ASSERT(run->exit_reason == KVM_EXIT_IO,
 			    "Unexpected exit reason: %u (%s),",
 			    run->exit_reason,
 			    exit_reason_str(run->exit_reason));

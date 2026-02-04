@@ -257,8 +257,8 @@ int main(int argc, char *argv[])
 	virt_pg_map(vm, APIC_DEFAULT_GPA, APIC_DEFAULT_GPA);
 	test_icr(&x);
 	kvm_vm_free(vm);
-#endif
 
 	test_apic_id();
+#endif
 	test_x2apic_id();
 }

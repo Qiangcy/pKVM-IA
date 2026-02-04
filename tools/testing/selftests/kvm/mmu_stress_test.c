@@ -121,20 +121,26 @@ static void *vcpu_worker(void *data)
 	struct kvm_vm *vm = vcpu->vm;
 	int r;
 
+	printf("set start gpa\n");
 	vcpu_args_set(vcpu, 3, info->start_gpa, info->end_gpa, vm->page_size);
 
 	rendezvous_with_boss();
+	printf("stage 0 begin\n");
 
 	/* Stage 0, write all of guest memory. */
 	run_vcpu(vcpu, 0);
 	rendezvous_with_boss();
+	printf("stage 0 done\n");
 #ifdef __x86_64__
 	vcpu_sregs_get(vcpu, &sregs);
+	printf("get sregs\n");
 	/* Toggle CR0.WP to trigger a MMU context reset. */
 	sregs.cr0 ^= X86_CR0_WP;
 	vcpu_sregs_set(vcpu, &sregs);
+	printf("set sregs\n");
 #endif
 	rendezvous_with_boss();
+	printf("stage 1 begin\n");
 
 	/* Stage 1, re-write all of guest memory. */
 	run_vcpu(vcpu, 1);
@@ -327,7 +333,7 @@ int main(int argc, char *argv[])
 	vcpus = malloc(nr_vcpus * sizeof(*vcpus));
 	TEST_ASSERT(vcpus, "Failed to allocate vCPU array");
 
-	vm = __vm_create_with_vcpus(VM_SHAPE_DEFAULT, nr_vcpus,
+	vm = __vm_create_with_vcpus(VM_SHAPE_PKVM_PROTECTED, nr_vcpus,
 #ifdef __x86_64__
 				    max_mem / SZ_1G,
 #else

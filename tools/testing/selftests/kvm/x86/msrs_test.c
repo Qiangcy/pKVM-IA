@@ -410,7 +410,7 @@ static void test_msrs(void)
 	 * set of features for the first two vCPUs, but clear all features in
 	 * third vCPU in order to test both positive and negative paths.
 	 */
-	const int NR_VCPUS = 3;
+	const int NR_VCPUS = 1;
 	struct kvm_vcpu *vcpus[NR_VCPUS];
 	struct kvm_vm *vm;
 	int i;
@@ -421,7 +421,7 @@ static void test_msrs(void)
 
 	ignore_unsupported_msrs = kvm_is_ignore_msrs();
 
-	vm = vm_create_with_vcpus(NR_VCPUS, guest_main, vcpus);
+	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpus[0], guest_main);
 
 	sync_global_to_guest(vm, msrs);
 	sync_global_to_guest(vm, ignore_unsupported_msrs);

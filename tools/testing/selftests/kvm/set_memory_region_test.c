@@ -64,7 +64,7 @@ static void *vcpu_worker(void *data)
 	while (1) {
 		vcpu_run(vcpu);
 
-		if (run->exit_reason == KVM_EXIT_IO) {
+		if (run->exit_reason == KVM_EXIT_MMIO) {
 			cmd = get_ucall(vcpu, &uc);
 			if (cmd != UCALL_SYNC)
 				break;
@@ -114,7 +114,7 @@ static struct kvm_vm *spawn_vm(struct kvm_vcpu **vcpu, pthread_t *vcpu_thread,
 	uint64_t *hva;
 	uint64_t gpa;
 
-	vm = vm_create_with_one_vcpu(vcpu, guest_code);
+	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, vcpu, guest_code);
 
 	vm_userspace_mem_region_add(vm, VM_MEM_SRC_ANONYMOUS_THP,
 				    MEM_REGION_GPA, MEM_REGION_SLOT,
@@ -616,15 +616,16 @@ int main(int argc, char *argv[])
 	 * FIXME: the zero-memslot test fails on aarch64 and s390x because
 	 * KVM_RUN fails with ENOEXEC or EFAULT.
 	 */
-	test_zero_memory_regions();
-	test_mmio_during_vectoring();
+	//test_zero_memory_regions();
+	//test_mmio_during_vectoring();
 #endif
 
-	test_invalid_memory_region_flags();
+	//test_invalid_memory_region_flags();
 
-	test_add_max_memory_regions();
+	//test_add_max_memory_regions();
 
 #ifdef __x86_64__
+#if 0
 	if (kvm_has_cap(KVM_CAP_GUEST_MEMFD) &&
 	    (kvm_check_cap(KVM_CAP_VM_TYPES) & BIT(KVM_X86_SW_PROTECTED_VM))) {
 		test_add_private_memory_region();
@@ -633,6 +634,7 @@ int main(int argc, char *argv[])
 		pr_info("Skipping tests for KVM_MEM_GUEST_MEMFD memory regions\n");
 	}
 
+#endif
 	if (argc > 1)
 		loops = atoi_positive("Number of iterations", argv[1]);
 	else

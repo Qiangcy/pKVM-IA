@@ -44,6 +44,14 @@ static void test_guest_cpuids(struct kvm_cpuid2 *guest_cpuid)
 
 static void guest_main(struct kvm_cpuid2 *guest_cpuid)
 {
+//	uint64_t supported_xcr0;
+//	int vector;
+
+//	supported_xcr0 = this_cpu_supported_xcr0();
+//	vector = xsetbv_safe(0, supported_xcr0);
+ //       __GUEST_ASSERT(!vector,
+  //                     "Expected success on XSETBV(FP), got %s",
+   //                    ex_str(vector));
 	GUEST_SYNC(1);
 
 	test_guest_cpuids(guest_cpuid);
@@ -206,7 +214,8 @@ int main(void)
 	struct kvm_vm *vm;
 	int stage;
 
-	vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_main);
+	//vm = vm_create_shape_with_one_vcpu(VM_SHAPE_PKVM_PROTECTED, &vcpu, guest_main);
+	vm = vm_create_with_one_vcpu(&vcpu, guest_main);
 
 	compare_cpuids(kvm_get_supported_cpuid(), vcpu->cpuid);
 
